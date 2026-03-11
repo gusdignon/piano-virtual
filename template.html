@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Piano Virtual</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #1a1a2e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #e0e0e0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: #e0e0e0;
+      font-weight: 300;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 2rem;
+    }
+
+    .piano {
+      display: flex;
+      position: relative;
+      border-radius: 0 0 8px 8px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+      overflow: visible;
+    }
+
+    .key {
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 12px;
+      transition: background 0.05s;
+    }
+
+    .key .label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    .white {
+      width: 56px;
+      height: 220px;
+      background: linear-gradient(to bottom, #f8f8f8, #fff);
+      border: 1px solid #ccc;
+      border-top: none;
+      z-index: 1;
+    }
+
+    .white:not(:last-child) {
+      border-right: none;
+    }
+
+    .white .label { color: #999; }
+
+    .white.active {
+      background: linear-gradient(to bottom, #ddd, #c8c8c8);
+    }
+
+    .black {
+      width: 36px;
+      height: 140px;
+      background: linear-gradient(to bottom, #333, #111);
+      border: 1px solid #000;
+      border-top: none;
+      position: absolute;
+      z-index: 2;
+      border-radius: 0 0 4px 4px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+    }
+
+    .black .label { color: #666; font-size: 0.65rem; }
+
+    .black.active {
+      background: linear-gradient(to bottom, #555, #333);
+      box-shadow: 0 2px 3px rgba(0,0,0,0.4);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .controls select {
+      background: #16213e;
+      color: #e0e0e0;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      min-width: 220px;
+    }
+
+    .controls select:focus {
+      border-color: #6c63ff;
+    }
+
+    .controls button {
+      background: #6c63ff;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 20px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s;
+      min-width: 80px;
+    }
+
+    .controls button:hover {
+      background: #5a52d5;
+    }
+
+    .controls button.playing {
+      background: #e74c3c;
+    }
+
+    .controls button.playing:hover {
+      background: #c0392b;
+    }
+
+    @media (max-width: 850px) {
+      .white { width: 44px; height: 180px; }
+      .black { width: 28px; height: 110px; }
+      .key .label { font-size: 0.55rem; }
+      h1 { font-size: 1.4rem; }
+    }
+
+    @media (max-width: 650px) {
+      .white { width: 34px; height: 150px; }
+      .black { width: 22px; height: 90px; }
+      .key .label { font-size: 0.5rem; }
+      h1 { font-size: 1.1rem; }
+      .hint { font-size: 0.75rem; }
+      .controls select { min-width: 180px; font-size: 0.8rem; }
+      .controls button { font-size: 0.8rem; padding: 8px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Piano Virtual</h1>
+  <p class="hint">Use o teclado ou clique nas teclas</p>
+  <div class="controls">
+    <select id="songSelect">
+      <option value="">Escolha uma musica...</option>
+    </select>
+    <button id="playBtn">&#9654; Play</button>
+  </div>
+  <div class="piano" id="piano"></div>
+
+  <script>
+    // --- Embedded Samples (Base64) ---
+    const SAMPLES_B64 = {
+__SAMPLES_PLACEHOLDER__
+    };
+
+    // --- Configuration ---
+    const NOTES_CONFIG = [
+      { note: "C4",  type: "white", key: "z" },
+      { note: "Db4", type: "black", key: "s", blackIndex: 0 },
+      { note: "D4",  type: "white", key: "x" },
+      { note: "Eb4", type: "black", key: "d", blackIndex: 1 },
+      { note: "E4",  type: "white", key: "c" },
+      { note: "F4",  type: "white", key: "v" },
+      { note: "Gb4", type: "black", key: "g", blackIndex: 3 },
+      { note: "G4",  type: "white", key: "b" },
+      { note: "Ab4", type: "black", key: "h", blackIndex: 4 },
+      { note: "A4",  type: "white", key: "n" },
+      { note: "Bb4", type: "black", key: "j", blackIndex: 5 },
+      { note: "B4",  type: "white", key: "m" },
+      { note: "C5",  type: "white", key: "q" },
+      { note: "Db5", type: "black", key: "2", blackIndex: 7 },
+      { note: "D5",  type: "white", key: "w" },
+      { note: "Eb5", type: "black", key: "3", blackIndex: 8 },
+      { note: "E5",  type: "white", key: "e" },
+      { note: "F5",  type: "white", key: "r" },
+      { note: "Gb5", type: "black", key: "5", blackIndex: 10 },
+      { note: "G5",  type: "white", key: "t" },
+      { note: "Ab5", type: "black", key: "6", blackIndex: 11 },
+      { note: "A5",  type: "white", key: "y" },
+      { note: "Bb5", type: "black", key: "7", blackIndex: 12 },
+      { note: "B5",  type: "white", key: "u" },
+    ];
+
+    // --- Audio Engine ---
+    let audioCtx = null;
+    const buffers = {};
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function b64ToArrayBuffer(b64) {
+      const binary = atob(b64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    async function loadAllSamples() {
+      const ctx = getAudioContext();
+      const promises = Object.entries(SAMPLES_B64).map(async ([note, b64]) => {
+        const ab = b64ToArrayBuffer(b64);
+        buffers[note] = await ctx.decodeAudioData(ab);
+      });
+      await Promise.all(promises);
+    }
+
+    // --- Note State ---
+    const activeNotes = new Map();
+
+    function playNote(note) {
+      if (activeNotes.has(note)) return;
+      const ctx = getAudioContext();
+      const buffer = buffers[note];
+      if (!buffer) return;
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = 1;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(0);
+
+      activeNotes.set(note, { source, gain });
+
+      const el = document.querySelector('[data-note="' + note + '"]');
+      if (el) el.classList.add("active");
+    }
+
+    function stopNote(note) {
+      const entry = activeNotes.get(note);
+      if (!entry) return;
+      const ctx = getAudioContext();
+      const { source, gain } = entry;
+
+      gain.gain.setValueAtTime(gain.gain.value, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.05);
+      setTimeout(() => { try { source.stop(); } catch(e) {} }, 60);
+
+      activeNotes.delete(note);
+      const el = document.querySelector('[data-note="' + note + '"]');
+      if (el) el.classList.remove("active");
+    }
+
+    // --- Build Piano UI ---
+    function buildPiano() {
+      const piano = document.getElementById("piano");
+      const whites = NOTES_CONFIG.filter(n => n.type === "white");
+      const blacks = NOTES_CONFIG.filter(n => n.type === "black");
+
+      whites.forEach(n => {
+        const key = document.createElement("div");
+        key.className = "key white";
+        key.dataset.note = n.note;
+        const lbl = document.createElement("span");
+        lbl.className = "label";
+        lbl.textContent = n.key.toUpperCase();
+        key.appendChild(lbl);
+        piano.appendChild(key);
+      });
+
+      blacks.forEach(n => {
+        const key = document.createElement("div");
+        key.className = "key black";
+        key.dataset.note = n.note;
+        const lbl = document.createElement("span");
+        lbl.className = "label";
+        lbl.textContent = n.key.toUpperCase();
+        key.appendChild(lbl);
+        piano.appendChild(key);
+      });
+
+      updateBlackKeyPositions();
+    }
+
+    function updateBlackKeyPositions() {
+      const firstWhite = document.querySelector(".key.white");
+      if (!firstWhite) return;
+      const w = firstWhite.offsetWidth;
+      const blackEl = document.querySelector(".key.black");
+      const bw = blackEl ? blackEl.offsetWidth : 36;
+
+      document.querySelectorAll(".key.black").forEach(el => {
+        const note = el.dataset.note;
+        const cfg = NOTES_CONFIG.find(n => n.note === note);
+        if (!cfg) return;
+        const left = (cfg.blackIndex + 1) * w - bw / 2;
+        el.style.left = left + "px";
+      });
+    }
+
+    // --- Keyboard Mapping ---
+    const keyToNote = {};
+    NOTES_CONFIG.forEach(n => { keyToNote[n.key.toLowerCase()] = n.note; });
+    const pressedKeys = new Set();
+
+    document.addEventListener("keydown", (e) => {
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      const note = keyToNote[k];
+      if (note && !pressedKeys.has(k)) {
+        pressedKeys.add(k);
+        playNote(note);
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      const note = keyToNote[k];
+      if (note) {
+        pressedKeys.delete(k);
+        stopNote(note);
+        e.preventDefault();
+      }
+    });
+
+    // --- Mouse ---
+    let mouseDown = false;
+    document.addEventListener("mousedown", () => { mouseDown = true; });
+    document.addEventListener("mouseup", () => {
+      mouseDown = false;
+      document.querySelectorAll(".key.active").forEach(el => {
+        const note = el.dataset.note;
+        const cfg = NOTES_CONFIG.find(n => n.note === note);
+        if (cfg && !pressedKeys.has(cfg.key.toLowerCase())) stopNote(note);
+      });
+    });
+
+    function addMouseEvents(el) {
+      const note = el.dataset.note;
+      el.addEventListener("mousedown", (e) => { e.preventDefault(); playNote(note); });
+      el.addEventListener("mouseenter", () => { if (mouseDown) playNote(note); });
+      el.addEventListener("mouseleave", () => {
+        const cfg = NOTES_CONFIG.find(n => n.note === note);
+        if (cfg && !pressedKeys.has(cfg.key.toLowerCase())) stopNote(note);
+      });
+      el.addEventListener("mouseup", () => {
+        const cfg = NOTES_CONFIG.find(n => n.note === note);
+        if (cfg && !pressedKeys.has(cfg.key.toLowerCase())) stopNote(note);
+      });
+    }
+
+    // --- Touch ---
+    function addTouchEvents(el) {
+      const note = el.dataset.note;
+      el.addEventListener("touchstart", (e) => { e.preventDefault(); playNote(note); }, { passive: false });
+      el.addEventListener("touchend", (e) => { e.preventDefault(); stopNote(note); }, { passive: false });
+      el.addEventListener("touchcancel", () => { stopNote(note); });
+    }
+
+    // --- Songs Data ---
+    // Each step: { n: [notes], d: duration_ms }
+    // Empty notes array = rest/pause
+    const SONGS = {
+      "Brilha Brilha Estrelinha": [
+        {n:["C4"],d:400},{n:["C4"],d:400},{n:["G4"],d:400},{n:["G4"],d:400},
+        {n:["A4"],d:400},{n:["A4"],d:400},{n:["G4"],d:800},
+        {n:["F4"],d:400},{n:["F4"],d:400},{n:["E4"],d:400},{n:["E4"],d:400},
+        {n:["D4"],d:400},{n:["D4"],d:400},{n:["C4"],d:800},
+        {n:["G4"],d:400},{n:["G4"],d:400},{n:["F4"],d:400},{n:["F4"],d:400},
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["D4"],d:800},
+        {n:["G4"],d:400},{n:["G4"],d:400},{n:["F4"],d:400},{n:["F4"],d:400},
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["D4"],d:800},
+        {n:["C4"],d:400},{n:["C4"],d:400},{n:["G4"],d:400},{n:["G4"],d:400},
+        {n:["A4"],d:400},{n:["A4"],d:400},{n:["G4"],d:800},
+        {n:["F4"],d:400},{n:["F4"],d:400},{n:["E4"],d:400},{n:["E4"],d:400},
+        {n:["D4"],d:400},{n:["D4"],d:400},{n:["C4"],d:800}
+      ],
+      "Ode a Alegria": [
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["F4"],d:400},{n:["G4"],d:400},
+        {n:["G4"],d:400},{n:["F4"],d:400},{n:["E4"],d:400},{n:["D4"],d:400},
+        {n:["C4"],d:400},{n:["C4"],d:400},{n:["D4"],d:400},{n:["E4"],d:400},
+        {n:["E4"],d:600},{n:["D4"],d:200},{n:["D4"],d:800},
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["F4"],d:400},{n:["G4"],d:400},
+        {n:["G4"],d:400},{n:["F4"],d:400},{n:["E4"],d:400},{n:["D4"],d:400},
+        {n:["C4"],d:400},{n:["C4"],d:400},{n:["D4"],d:400},{n:["E4"],d:400},
+        {n:["D4"],d:600},{n:["C4"],d:200},{n:["C4"],d:800},
+        {n:["D4"],d:400},{n:["D4"],d:400},{n:["E4"],d:400},{n:["C4"],d:400},
+        {n:["D4"],d:400},{n:["E4"],d:200},{n:["F4"],d:200},{n:["E4"],d:400},{n:["C4"],d:400},
+        {n:["D4"],d:400},{n:["E4"],d:200},{n:["F4"],d:200},{n:["E4"],d:400},{n:["D4"],d:400},
+        {n:["C4"],d:400},{n:["D4"],d:400},{n:["G4"],d:800},
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["F4"],d:400},{n:["G4"],d:400},
+        {n:["G4"],d:400},{n:["F4"],d:400},{n:["E4"],d:400},{n:["D4"],d:400},
+        {n:["C4"],d:400},{n:["C4"],d:400},{n:["D4"],d:400},{n:["E4"],d:400},
+        {n:["D4"],d:600},{n:["C4"],d:200},{n:["C4"],d:800}
+      ],
+      "Parabens pra Voce": [
+        {n:["C4"],d:300},{n:["C4"],d:200},{n:["D4"],d:500},{n:["C4"],d:500},
+        {n:["F4"],d:500},{n:["E4"],d:1000},
+        {n:["C4"],d:300},{n:["C4"],d:200},{n:["D4"],d:500},{n:["C4"],d:500},
+        {n:["G4"],d:500},{n:["F4"],d:1000},
+        {n:["C4"],d:300},{n:["C4"],d:200},{n:["C5"],d:500},{n:["A4"],d:500},
+        {n:["F4"],d:500},{n:["E4"],d:500},{n:["D4"],d:1000},
+        {n:["Bb4"],d:300},{n:["Bb4"],d:200},{n:["A4"],d:500},{n:["F4"],d:500},
+        {n:["G4"],d:500},{n:["F4"],d:1000}
+      ],
+      "Fur Elise": [
+        {n:["E5"],d:300},{n:["Eb5"],d:300},{n:["E5"],d:300},{n:["Eb5"],d:300},
+        {n:["E5"],d:300},{n:["B4"],d:300},{n:["D5"],d:300},{n:["C5"],d:300},
+        {n:["A4"],d:600},{n:[],d:200},
+        {n:["C4"],d:300},{n:["E4"],d:300},{n:["A4"],d:300},
+        {n:["B4"],d:600},{n:[],d:200},
+        {n:["E4"],d:300},{n:["Ab4"],d:300},{n:["B4"],d:300},
+        {n:["C5"],d:600},{n:[],d:200},
+        {n:["E4"],d:300},{n:["E5"],d:300},{n:["Eb5"],d:300},
+        {n:["E5"],d:300},{n:["Eb5"],d:300},{n:["E5"],d:300},
+        {n:["B4"],d:300},{n:["D5"],d:300},{n:["C5"],d:300},
+        {n:["A4"],d:600},{n:[],d:200},
+        {n:["C4"],d:300},{n:["E4"],d:300},{n:["A4"],d:300},
+        {n:["B4"],d:600},{n:[],d:200},
+        {n:["E4"],d:300},{n:["C5"],d:300},{n:["B4"],d:300},
+        {n:["A4"],d:900}
+      ],
+      "Jingle Bells": [
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["E4"],d:800},
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["E4"],d:800},
+        {n:["E4"],d:400},{n:["G4"],d:400},{n:["C4"],d:400},{n:["D4"],d:400},
+        {n:["E4"],d:1200},
+        {n:["F4"],d:400},{n:["F4"],d:400},{n:["F4"],d:400},{n:["F4"],d:400},
+        {n:["F4"],d:400},{n:["E4"],d:400},{n:["E4"],d:400},{n:["E4"],d:200},{n:["E4"],d:200},
+        {n:["E4"],d:400},{n:["D4"],d:400},{n:["D4"],d:400},{n:["E4"],d:400},
+        {n:["D4"],d:800},{n:["G4"],d:800},
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["E4"],d:800},
+        {n:["E4"],d:400},{n:["E4"],d:400},{n:["E4"],d:800},
+        {n:["E4"],d:400},{n:["G4"],d:400},{n:["C4"],d:400},{n:["D4"],d:400},
+        {n:["E4"],d:1200},
+        {n:["F4"],d:400},{n:["F4"],d:400},{n:["F4"],d:400},{n:["F4"],d:400},
+        {n:["F4"],d:400},{n:["E4"],d:400},{n:["E4"],d:400},{n:["E4"],d:200},{n:["E4"],d:200},
+        {n:["G4"],d:400},{n:["G4"],d:400},{n:["F4"],d:400},{n:["D4"],d:400},
+        {n:["C4"],d:1200}
+      ],
+      "Canon em D": [
+        {n:["Gb4"],d:500},{n:["E4"],d:500},{n:["D4"],d:500},{n:["Db4"],d:500},
+        {n:["B4"],d:500},{n:["A4"],d:500},{n:["B4"],d:500},{n:["Db5"],d:500},
+        {n:["D5"],d:500},{n:["Db5"],d:500},{n:["B4"],d:500},{n:["A4"],d:500},
+        {n:["G4"],d:500},{n:["Gb4"],d:500},{n:["G4"],d:500},{n:["E4"],d:500},
+        {n:["D4"],d:250},{n:["Gb4"],d:250},{n:["A4"],d:250},{n:["Gb4"],d:250},
+        {n:["D5"],d:250},{n:["A4"],d:250},{n:["Gb4"],d:250},{n:["D4"],d:250},
+        {n:["E4"],d:250},{n:["Db5"],d:250},{n:["E5"],d:250},{n:["Db5"],d:250},
+        {n:["A4"],d:250},{n:["E4"],d:250},{n:["Db4"],d:250},{n:["E4"],d:250},
+        {n:["D4"],d:250},{n:["Gb4"],d:250},{n:["A4"],d:250},{n:["Gb4"],d:250},
+        {n:["B4"],d:250},{n:["A4"],d:250},{n:["G4"],d:250},{n:["B4"],d:250},
+        {n:["A4"],d:250},{n:["G4"],d:250},{n:["Gb4"],d:250},{n:["A4"],d:250},
+        {n:["G4"],d:250},{n:["Gb4"],d:250},{n:["E4"],d:250},{n:["G4"],d:250},
+        {n:["Gb4"],d:500},{n:["D5"],d:500},{n:["Db5"],d:500},{n:["A4"],d:500},
+        {n:["B4"],d:500},{n:["Gb4"],d:500},{n:["G4"],d:500},{n:["A4"],d:500},
+        {n:["D5"],d:1000}
+      ],
+      "Marcha Imperial": [
+        {n:["G4"],d:500},{n:["G4"],d:500},{n:["G4"],d:500},
+        {n:["Eb4"],d:350},{n:["Bb4"],d:150},{n:["G4"],d:500},
+        {n:["Eb4"],d:350},{n:["Bb4"],d:150},{n:["G4"],d:1000},
+        {n:["D5"],d:500},{n:["D5"],d:500},{n:["D5"],d:500},
+        {n:["Eb5"],d:350},{n:["Bb4"],d:150},{n:["Gb4"],d:500},
+        {n:["Eb4"],d:350},{n:["Bb4"],d:150},{n:["G4"],d:1000},
+        {n:["G5"],d:500},{n:["G4"],d:350},{n:["G4"],d:150},{n:["G5"],d:500},
+        {n:["Gb5"],d:350},{n:["F5"],d:150},
+        {n:["E5"],d:150},{n:["Eb5"],d:150},{n:["E5"],d:300},{n:[],d:300},
+        {n:["Ab4"],d:250},{n:["Db5"],d:500},
+        {n:["C5"],d:350},{n:["B4"],d:150},
+        {n:["Bb4"],d:150},{n:["A4"],d:150},{n:["Bb4"],d:300},{n:[],d:300},
+        {n:["Eb4"],d:250},{n:["Gb4"],d:500},
+        {n:["Eb4"],d:350},{n:["Gb4"],d:150},{n:["Bb4"],d:500},
+        {n:["G4"],d:350},{n:["Bb4"],d:150},{n:["D5"],d:1000}
+      ],
+      "Super Mario Bros": [
+        {n:["E5"],d:200},{n:["E5"],d:200},{n:[],d:200},{n:["E5"],d:200},
+        {n:[],d:200},{n:["C5"],d:200},{n:["E5"],d:400},
+        {n:["G5"],d:400},{n:[],d:400},
+        {n:["G4"],d:400},{n:[],d:400},
+        {n:["C5"],d:400},{n:[],d:200},{n:["G4"],d:400},{n:[],d:200},
+        {n:["E4"],d:400},{n:[],d:200},
+        {n:["A4"],d:400},{n:["B4"],d:400},
+        {n:["Bb4"],d:200},{n:["A4"],d:400},
+        {n:["G4"],d:300},{n:["E5"],d:300},{n:["G5"],d:300},
+        {n:["A5"],d:400},{n:["F5"],d:200},{n:["G5"],d:200},
+        {n:[],d:200},{n:["E5"],d:400},
+        {n:["C5"],d:200},{n:["D5"],d:200},{n:["B4"],d:400},
+        {n:[],d:200},
+        {n:["C5"],d:400},{n:[],d:200},{n:["G4"],d:400},{n:[],d:200},
+        {n:["E4"],d:400},{n:[],d:200},
+        {n:["A4"],d:400},{n:["B4"],d:400},
+        {n:["Bb4"],d:200},{n:["A4"],d:400},
+        {n:["G4"],d:300},{n:["E5"],d:300},{n:["G5"],d:300},
+        {n:["A5"],d:400},{n:["F5"],d:200},{n:["G5"],d:200},
+        {n:[],d:200},{n:["E5"],d:400},
+        {n:["C5"],d:200},{n:["D5"],d:200},{n:["B4"],d:400}
+      ],
+      "O Morro do Cruzeiro (Over the Rainbow)": [
+        {n:["C4"],d:500},{n:["C5"],d:500},
+        {n:["B4"],d:400},{n:["G4"],d:200},{n:["A4"],d:400},{n:["B4"],d:400},
+        {n:["C5"],d:800},
+        {n:["C4"],d:400},{n:["A4"],d:500},
+        {n:["Ab4"],d:400},{n:["E4"],d:200},{n:["F4"],d:400},{n:["Ab4"],d:400},
+        {n:["A4"],d:800},
+        {n:["C4"],d:400},{n:["G4"],d:500},
+        {n:["F4"],d:400},{n:["D4"],d:200},{n:["E4"],d:400},{n:["F4"],d:400},
+        {n:["G4"],d:800},
+        {n:[],d:200},
+        {n:["E4"],d:300},{n:["F4"],d:300},{n:["G4"],d:300},
+        {n:["C5"],d:500},{n:["B4"],d:300},{n:["A4"],d:300},
+        {n:["G4"],d:500},{n:["F4"],d:300},{n:["E4"],d:300},
+        {n:["D4"],d:500},{n:["C4"],d:800}
+      ],
+      "Imagine": [
+        {n:["C4"],d:300},{n:["D4"],d:300},{n:["E4"],d:600},
+        {n:["E4"],d:200},{n:["D4"],d:200},{n:["C4"],d:200},{n:["D4"],d:300},
+        {n:[],d:200},{n:["C4"],d:200},{n:["C4"],d:200},
+        {n:["D4"],d:400},{n:["E4"],d:600},
+        {n:["E4"],d:200},{n:["D4"],d:200},{n:["C4"],d:200},{n:["D4"],d:400},
+        {n:[],d:300},
+        {n:["C4"],d:300},{n:["D4"],d:300},{n:["E4"],d:600},
+        {n:["E4"],d:200},{n:["D4"],d:200},{n:["C4"],d:200},{n:["D4"],d:300},
+        {n:[],d:200},{n:["C4"],d:200},{n:["C4"],d:200},
+        {n:["D4"],d:400},{n:["E4"],d:600},
+        {n:["E4"],d:200},{n:["D4"],d:200},{n:["C4"],d:200},{n:["D4"],d:400},
+        {n:[],d:500},
+        {n:["E4"],d:300},{n:["F4"],d:300},{n:["G4"],d:800},
+        {n:["A4"],d:300},{n:["G4"],d:300},{n:["F4"],d:200},{n:["E4"],d:200},{n:["F4"],d:400},
+        {n:[],d:300},
+        {n:["E4"],d:300},{n:["F4"],d:300},{n:["G4"],d:800},
+        {n:["A4"],d:300},{n:["G4"],d:300},{n:["F4"],d:200},{n:["E4"],d:200},{n:["D4"],d:400},
+        {n:[],d:300},
+        {n:["F4"],d:200},{n:["G4"],d:200},{n:["A4"],d:600},
+        {n:["A4"],d:300},{n:["G4"],d:400},{n:["G4"],d:800}
+      ]
+    };
+
+    // --- Auto-play Engine ---
+    let autoplayTimer = null;
+    let isPlaying = false;
+    const playBtn = document.getElementById("playBtn");
+    const songSelect = document.getElementById("songSelect");
+
+    // Populate song select
+    Object.keys(SONGS).forEach(name => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      songSelect.appendChild(opt);
+    });
+
+    async function playSong(songData) {
+      await ensureLoaded();
+      stopSong();
+      isPlaying = true;
+      playBtn.textContent = "\u23F9 Stop";
+      playBtn.classList.add("playing");
+      let i = 0;
+      let prevNotes = [];
+
+      function playNext() {
+        if (!isPlaying || i >= songData.length) {
+          stopSong();
+          return;
+        }
+        const step = songData[i];
+
+        // Stop previous notes
+        prevNotes.forEach(n => stopNote(n));
+
+        // Play current notes
+        if (step.n && step.n.length > 0) {
+          step.n.forEach(n => playNote(n));
+        }
+        prevNotes = step.n || [];
+
+        i++;
+        autoplayTimer = setTimeout(playNext, step.d);
+      }
+
+      playNext();
+    }
+
+    function stopSong() {
+      isPlaying = false;
+      if (autoplayTimer) {
+        clearTimeout(autoplayTimer);
+        autoplayTimer = null;
+      }
+      // Stop all active notes
+      activeNotes.forEach((_, note) => stopNote(note));
+      playBtn.textContent = "\u25B6 Play";
+      playBtn.classList.remove("playing");
+    }
+
+    playBtn.addEventListener("click", async () => {
+      if (isPlaying) {
+        stopSong();
+        return;
+      }
+      const songName = songSelect.value;
+      if (!songName || !SONGS[songName]) return;
+      await playSong(SONGS[songName]);
+    });
+
+    songSelect.addEventListener("change", () => {
+      if (isPlaying) stopSong();
+    });
+
+    // --- Init ---
+    buildPiano();
+    document.querySelectorAll(".key").forEach(el => { addMouseEvents(el); addTouchEvents(el); });
+    window.addEventListener("resize", updateBlackKeyPositions);
+
+    let loaded = false;
+    async function ensureLoaded() {
+      if (loaded) return;
+      loaded = true;
+      await loadAllSamples();
+    }
+    document.addEventListener("click", ensureLoaded, { once: true });
+    document.addEventListener("keydown", ensureLoaded, { once: true });
+    document.addEventListener("touchstart", ensureLoaded, { once: true });
+    ensureLoaded();
+  </script>
+</body>
+</html>
